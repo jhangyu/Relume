@@ -86,9 +86,13 @@ object Inventory {
 
     /** Package name, long version code, version name and SHA-256 of signer #1 of an installed package or an archive. */
     fun packageFacts(info: PackageInfo): InstalledPackage {
-        val signers = checkNotNull(info.signingInfo) { "package ${info.packageName}: PackageInfo.signingInfo is null" }
-            .apkContentsSigners
-        check(!signers.isNullOrEmpty()) { "package ${info.packageName}: no signing certificate" }
+        // Some ROMs (Lenovo ZUI 15) return a null signingInfo for archives: fall back to the legacy signatures
+        // (requested with GET_SIGNATURES in ApkVerifier). The deprecation is the reason for the suppression.
+        @Suppress("DEPRECATION")
+        val signers = info.signingInfo?.apkContentsSigners?.takeIf { it.isNotEmpty() } ?: info.signatures
+        check(!signers.isNullOrEmpty()) {
+            "package ${info.packageName}: no signing certificate (signingInfo ${if (info.signingInfo == null) "null" else "empty"}, signatures empty)"
+        }
         return InstalledPackage(
             packageName = info.packageName,
             versionCode = PackageInfoCompat.getLongVersionCode(info),

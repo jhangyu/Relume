@@ -1,6 +1,7 @@
 package io.github.jhangyu.relume.install
 
 import android.content.Context
+import android.util.Log
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
@@ -16,6 +17,7 @@ import io.github.jhangyu.relume.api.PlanStep
 import io.github.jhangyu.relume.api.RelumeApi
 import io.github.jhangyu.relume.inventory.Inventory
 import io.github.jhangyu.relume.sync.Notifications
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -45,7 +47,19 @@ class InstallWorker(context: Context, params: WorkerParameters) : CoroutineWorke
                 // One session at a time: its result broadcast enqueues the next pass.
                 if (run.steps.any { it.state in WAITING }) return@withContext Result.success()
                 val index = run.nextRunnable() ?: break
-                if (runStep(ctx, api, run, index)) return@withContext Result.success()
+                val committed = try {
+                    runStep(ctx, api, run, index)
+                } catch (e: IOException) {
+                    throw e
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // Any other failure ends the step with its text; it must not stay "verifying" forever.
+                    Log.e(TAG, "step ${run.steps[index].step.displayName} failed", e)
+                    InstallRunner.finishStep(ctx, index, StepOutcome(StepState.FAILED, ErrorCodes.INSTALLER_ERROR, e.toString()))
+                    return@withContext Result.failure()
+                }
+                if (committed) return@withContext Result.success()
             }
             finishRun(ctx, api)
             Result.success()
@@ -209,6 +223,7 @@ class InstallWorker(context: Context, params: WorkerParameters) : CoroutineWorke
     }
 
     companion object {
+        private const val TAG = "InstallWorker"
         private const val WORK_NAME = "install-run"
         private const val APK_DIR = "apk"
         private const val HTTP_CONFLICT = 409

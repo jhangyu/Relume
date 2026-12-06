@@ -101,8 +101,10 @@ object ApkVerifier {
         return mismatch
     }
 
+    // GET_SIGNATURES as well: ZUI 15 returns a null signingInfo for archives (see Inventory.packageFacts).
+    @Suppress("DEPRECATION")
     private fun archiveFacts(context: Context, file: File): InstalledPackage? =
-        context.packageManager.getPackageArchiveInfo(file.path, PackageManager.GET_SIGNING_CERTIFICATES)
+        context.packageManager.getPackageArchiveInfo(file.path, PackageManager.GET_SIGNING_CERTIFICATES or PackageManager.GET_SIGNATURES)
             ?.let(Inventory::packageFacts)
 
     /**
