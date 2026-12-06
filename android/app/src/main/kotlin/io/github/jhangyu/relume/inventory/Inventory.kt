@@ -47,6 +47,17 @@ data class SyncResult(
 
 /** What is installed on this phone for the server's tracked packages (spec 9.6). No package broadcast receiver. */
 object Inventory {
+    /** Keep in sync with ABIS in local/webui/catalog.py (minus "universal", which is never a device ABI). */
+    private val SERVER_ABIS = setOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
+
+    /** Build.SUPPORTED_ABIS in device order, minus ABIs the server rejects (e.g. legacy "armeabi"). */
+    fun serverAbis(): List<String> {
+        val raw = Build.SUPPORTED_ABIS.toList()
+        val accepted = raw.filter { it in SERVER_ABIS }
+        check(accepted.isNotEmpty()) { "device reports no server-accepted ABI: expected one of $SERVER_ABIS, got $raw" }
+        return accepted
+    }
+
 
     /** Tracked packages on this phone with their base APK sha256 (decision 15). Hashing reads files: runs on IO. */
     suspend fun read(context: Context, tracked: List<String>): List<InstalledPackage> = withContext(Dispatchers.IO) {
@@ -91,7 +102,7 @@ object Inventory {
         model = Build.MODEL,
         sdk = Build.VERSION.SDK_INT,
         androidRelease = Build.VERSION.RELEASE,
-        abiList = Build.SUPPORTED_ABIS.toList(),
+        abiList = serverAbis(),
         appVersionCode = BuildConfig.VERSION_CODE.toLong(),
     )
 

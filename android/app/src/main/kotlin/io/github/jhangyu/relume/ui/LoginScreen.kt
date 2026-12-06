@@ -37,6 +37,7 @@ import io.github.jhangyu.relume.api.DeviceInfo
 import io.github.jhangyu.relume.api.InvalidServerUrl
 import io.github.jhangyu.relume.api.RelumeApi
 import io.github.jhangyu.relume.api.ServerUrl
+import io.github.jhangyu.relume.inventory.Inventory
 import kotlinx.coroutines.launch
 import java.io.IOException
 
@@ -120,7 +121,7 @@ fun LoginScreen(app: RelumeApp, notice: String?, onSignedIn: () -> Unit) {
                         model = Build.MODEL,
                         sdk = Build.VERSION.SDK_INT,
                         androidRelease = Build.VERSION.RELEASE,
-                        abiList = Build.SUPPORTED_ABIS.toList(),
+                        abiList = Inventory.serverAbis(),
                     )
                     val reg = api.registerDevice(user.trim(), password, device)
                     if (reg.adbDevices.isEmpty()) {
